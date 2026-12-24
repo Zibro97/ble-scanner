@@ -5,7 +5,15 @@
     <!-- BLE 기기용   -->
     <uses-feature android:name="android.hardware.bluetooth_le" android:required="true" />
 
-    <!-- 주변 기기 Scan (위치 추정 안함)-->
+    
+    <uses-permission android:name="android.permission.BLUETOOTH"
+        android:maxSdkVersion="30" />
+    <uses-permission android:name="android.permission.BLUETOOTH_ADMIN"
+        android:maxSdkVersion="30" />
+    <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION"
+        android:maxSdkVersion="30" />
+
+    
     <uses-permission android:name="android.permission.BLUETOOTH_SCAN"
         android:usesPermissionFlags="neverForLocation"
         />
