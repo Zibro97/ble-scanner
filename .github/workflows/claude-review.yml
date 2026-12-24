@@ -1,0 +1,60 @@
+# .github/workflows/claude-review.yml
+# feature/** PR이 열리거나 새 커밋이 푸시될 때마다 Claude가 리뷰한다.
+name: Claude Review
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
+
+concurrency:
+  group: claude-review-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  review:
+    if: >-
+      startsWith(github.head_ref, 'feature/') &&
+      !github.event.pull_request.draft &&
+      github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      pull-requests: write
+      id-token: write
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          fetch-depth: 0
+
+      - uses: anthropics/claude-code-action@v1
+        with:
+          anthropic_api_key: ${{ secrets.ANTHROPIC_API_KEY }}
+          # 구독(Pro/Max 등)으로 인증하려면 위 줄 대신 아래 줄을 사용
+          # claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+          prompt: |
+            REPO: ${{ github.repository }}
+            PR NUMBER: ${{ github.event.pull_request.number }}
+            HEAD SHA: ${{ github.event.pull_request.head.sha }}
+            PREVIOUS SHA: ${{ github.event.before }}
+
+            이 PR을 한국어로 코드 리뷰해줘. 코드는 수정하지 마.
+
+            범위
+            - `gh pr diff`로 전체 변경을, `gh pr view --comments`로 이전 리뷰를 확인한다.
+            - PREVIOUS SHA가 있으면 `git diff <PREVIOUS SHA> <HEAD SHA>`의 변경에 집중하고,
+              이전에 지적한 내용은 반복하지 않는다. 이 명령이 실패하면 전체 diff를 리뷰한다.
+
+            관점 (우선순위 순)
+            1. 버그, 예외 처리 누락, 경계 조건, 동시성 문제
+            2. 보안 문제
+            3. 성능 저하, 리소스 및 메모리 누수
+            4. 클린 코드: 단일 책임, 순수 함수와 불변성, 부수효과 분리, 명확한 이름
+
+            작성 방식
+            - 구체적인 문제는 해당 줄에 인라인 코멘트로 근거와 수정안을 남긴다.
+            - 단순 취향이나 포매터가 잡을 문제는 지적하지 않는다.
+            - 마지막에 `gh pr comment`로 요약 코멘트를 하나 남긴다. 문제가 없으면 없다고 쓴다.
+          claude_args: |
+            --model claude-opus-5-6
+            --allowedTools "mcp__github_inline_comment__create_inline_comment,Bash(gh pr comment:*),Bash(gh pr diff:*),Bash(gh pr view:*),Bash(git diff:*)"
